@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generator Nomor Testing</title>
+<style>
+  :root { --bg:#f5f6fa; --card:#fff; --text:#1c1f2a; --muted:#6b7188; --accent:#3b6cff; --line:#e1e4ee; --ok:#1a8f4c; --warn:#b36b00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1117; --card:#1a1d27; --text:#eceef4; --muted:#9aa0b4; --accent:#6f93ff; --line:#2b3040; --ok:#4cc27f; --warn:#e0a040; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:8px 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:8px 0 4px; }
+  select, input, button { font:inherit; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  select, input { width:100%; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .row > div { flex:1; min-width:140px; }
+  button { background:var(--accent); color:#fff; border:0; cursor:pointer; }
+  button.alt { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .badge { display:inline-block; font-size:.75rem; padding:2px 8px; border-radius:99px; border:1px solid currentColor; }
+  .safe { color:var(--ok); } .rand { color:var(--warn); }
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  li:last-child { border-bottom:0; }
+  li button { padding:4px 10px; font-size:.8rem; }
+  .note { font-size:.85rem; color:var(--muted); }
+  .overflow { overflow-x:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Generator Nomor Testing</h1>
+  <p class="sub">Nomor contoh per negara untuk keperluan testing aplikasi. Bukan untuk menerima OTP atau menghubungi orang.</p>
+
+  <div class="card">
+    <label for="negara">Negara</label>
+    <select id="negara"></select>
+    <div class="row">
+      <div>
+        <label for="jumlah">Jumlah nomor</label>
+        <input id="jumlah" type="number" min="1" max="500" value="10">
+      </div>
+      <div>
+        <label for="format">Format</label>
+        <select id="format">
+          <option value="e164">E.164 (+628123456789)</option>
+          <option value="intl">Internasional (+62 812 3456 789)</option>
+          <option value="nasional">Nasional (0812 3456 789)</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="gen">Generate</button>
+      <button id="salin" class="alt">Salin semua</button>
+      <button id="csv" class="alt">Unduh CSV</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="info" class="note"></div>
+    <ul id="hasil"></ul>
+  </div>
+
+  <div class="card overflow">
+    <strong>Cek cepat nomor</strong>
+    <label for="cek">Masukkan nomor dengan kode negara (contoh: +6281234567890)</label>
+    <input id="cek" type="text" placeholder="+62...">
+    <p id="cekhasil" class="note"></p>
+  </div>
+
+  <p class="note">Catatan: nomor berlabel "rentang fiktif" memakai rentang yang disediakan regulator untuk contoh/drama, jadi aman dipakai. Nomor berlabel "acak" hanya mengikuti pola negara dan bisa kebetulan milik orang sungguhan, jadi jangan dipakai untuk menelepon atau mengirim SMS. Aturan nomor tiap negara bisa berubah.</p>
+</main>
+
+<script>
+// prefix: awalan nasional (tanpa 0), len: total digit nasional tanpa 0 di depan.
+// fiktif: fungsi yang menghasilkan nomor nasional dari rentang resmi untuk contoh.
+const r = n => Math.floor(Math.random() * n);
+const digits = n => Array.from({length:n}, () => r(10)).join('');
+const pick = a => a[r(a.length)];
+
+const C = [
+  { c:'ID', n:'Indonesia', d:'62', zero:true, p:['811','812','813','821','822','852','853','857','858','877','878','881','895'], len:11 },
+  { c:'US', n:'Amerika Serikat / Kanada', d:'1', zero:false, len:10,
+    fiktif:() => pick(['212','310','415','646','202']) + '555' + '01' + String(r(100)).padStart(2,'0') },
+  { c:'GB', n:'Inggris', d:'44', zero:true, len:10,
+    fiktif:() => '7700900' + String(r(1000)).padStart(3,'0') },
+  { c:'AU', n:'Australia', d:'61', zero:true, len:9,
+    fiktif:() => '491570' + pick(['006','156','157','158','159','313','737']) },
+  { c:'MY', n:'Malaysia', d:'60', zero:true, p:['11','12','13','14','16','17','18','19'], len:9 },
+  { c:'SG', n:'Singapura', d:'65', zero:false, p:['8','9'], len:8 },
+  { c:'PH', n:'Filipina', d:'63', zero:true, p:['905','917','926','935','945','956','977'], len:10 },
+  { c:'TH', n:'Thailand', d:'66', zero:true, p:['6','8','9'], len:9 },
+  { c:'VN', n:'Vietnam', d:'84', zero:true, p:['32','33','70','76','90','91','93','97'], len:9 },
+  { c:'IN', n:'India', d:'91', zero:false, p:['70','80','90','98'], len:10 },
+  { c:'JP', n:'Jepang', d:'81', zero:true, p:['70','80','90'], len:10 },
+  { c:'KR', n:'Korea Selatan', d:'82', zero:true, p:['10'], len:9 },
+  { c:'CN', n:'China', d:'86', zero:false, p:['131','138','150','158','186','189'], len:11 },
+  { c:'HK', n:'Hong Kong', d:'852', zero:false, p:['5','6','9'], len:8 },
+  { c:'TW', n:'Taiwan', d:'886', zero:true, p:['9'], len:9 },
+  { c:'SA', n:'Arab Saudi', d:'966', zero:true, p:['50','53','55','56','59'], len:9 },
+  { c:'AE', n:'Uni Emirat Arab', d:'971', zero:true, p:['50','52','54','55','56'], len:9 },
+  { c:'TR', n:'Turki', d:'90', zero:true, p:['530','532','542','555'], len:10 },
+  { c:'EG', n:'Mesir', d:'20', zero:true, p:['10','11','12','15'], len:10 },
+  { c:'NG', n:'Nigeria', d:'234', zero:true, p:['802','803','805','810','813'], len:10 },
+  { c:'ZA', n:'Afrika Selatan', d:'27', zero:true, p:['71','72','73','82','83'], len:9 },
+  { c:'DE', n:'Jerman', d:'49', zero:true, p:['151','152','160','170','171','175'], len:10 },
+  { c:'FR', n:'Prancis', d:'33', zero:true, p:['6','7'], len:9 },
+  { c:'ES', n:'Spanyol', d:'34', zero:false, p:['6','7'], len:9 },
+  { c:'IT', n:'Italia', d:'39', zero:false, p:['320','330','340','347','349','366'], len:10 },
+  { c:'NL', n:'Belanda', d:'31', zero:true, p:['6'], len:9 },
+  { c:'RU', n:'Rusia', d:'7', zero:false, p:['900','903','905','910','916','925'], len:10 },
+  { c:'BR', n:'Brasil', d:'55', zero:false, p:['119','118','219','319','419'], len:11 },
+  { c:'MX', n:'Meksiko', d:'52', zero:false, p:['55','33','81'], len:10 },
+  { c:'AR', n:'Argentina', d:'54', zero:false, p:['911','9351','9341'], len:11 },
+  { c:'NZ', n:'Selandia Baru', d:'64', zero:true, p:['21','22','27','28','29'], len:9 }
+];
+
+const sel = document.getElementById('negara');
+C.forEach((x,i) => sel.add(new Option(`${x.n} (+${x.d})`, i)));
+sel.value = 0;
+
+let current = [];
+
+function nasional(x) {
+  if (x.fiktif) return x.fiktif();
+  const pre = pick(x.p);
+  return pre + digits(Math.max(0, x.len - pre.length));
+}
+function group(s) {
+  const out = []; let i = 0;
+  while (i < s.length) { const step = (s.length - i) > 4 ? 3 : (s.length - i); out.push(s.slice(i, i+step)); i += step; }
+  return out.join(' ');
+}
+function fmt(x, nat, mode) {
+  if (mode === 'e164') return `+${x.d}${nat}`;
+  if (mode === 'intl') return `+${x.d} ${group(nat)}`;
+  return `${x.zero ? '0' : ''}${group(nat)}`;
+}
+
+function generate() {
+  const x = C[sel.value];
+  const jml = Math.min(500, Math.max(1, parseInt(document.getElementById('jumlah').value) || 10));
+  const mode = document.getElementById('format').value;
+  const set = new Set(); let guard = 0;
+  while (set.size < jml && guard++ < jml * 20) set.add(nasional(x));
+  current = [...set].map(n => fmt(x, n, mode));
+  const badge = x.fiktif
+    ? '<span class="badge safe">rentang fiktif (aman)</span>'
+    : '<span class="badge rand">acak, bisa milik orang asli</span>';
+  document.getElementById('info').innerHTML = `${x.n} &middot; kode +${x.d} &middot; ${badge}`;
+  const ul = document.getElementById('hasil'); ul.innerHTML = '';
+  current.forEach(num => {
+    const li = document.createElement('li');
+    const span = document.createElement('span'); span.textContent = num;
+    const b = document.createElement('button'); b.textContent = 'Salin';
+    b.onclick = () => navigator.clipboard.writeText(num);
+    li.append(span, b); ul.append(li);
+  });
+}
+
+document.getElementById('gen').onclick = generate;
+document.getElementById('salin').onclick = () => navigator.clipboard.writeText(current.join('\n'));
+document.getElementById('csv').onclick = () => {
+  const x = C[sel.value];
+  const blob = new Blob(['negara,nomor\n' + current.map(n => `${x.c},"${n}"`).join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `nomor-${x.c}.csv`; a.click();
+};
+
+// Cek cepat: cocokkan kode negara terpanjang, lalu cek panjang digit
+document.getElementById('cek').addEventListener('input', e => {
+  const out = document.getElementById('cekhasil');
+  const v = e.target.value.replace(/[\s\-()]/g, '');
+  if (!v) { out.textContent = ''; return; }
+  if (!/^\+\d+$/.test(v)) { out.textContent = 'Awali dengan + dan kode negara, hanya angka.'; return; }
+  const body = v.slice(1);
+  const cand = C.filter(x => body.startsWith(x.d)).sort((a,b) => b.d.length - a.d.length)[0];
+  if (!cand) { out.textContent = 'Kode negara tidak ada di daftar app ini.'; return; }
+  const nat = body.slice(cand.d.length).replace(/^0/, '');
+  const ok = nat.length === cand.len;
+  out.textContent = `${cand.n} (+${cand.d}) · ${nat.length} digit nasional · ` +
+    (ok ? 'panjang sesuai pola umum.' : `panjang umum ${cand.len} digit, jadi kemungkinan tidak valid.`) +
+    ' (Pengecekan sederhana, bukan validasi resmi.)';
+});
+
+generate();
+</script>
+</body>
+</html>
